@@ -1,4 +1,6 @@
 import os
+from pathlib import Path
+import json
 from dotenv import load_dotenv
 import requests
 import time
@@ -28,6 +30,7 @@ if not DISCOGS_TOKEN:
 )
 
 BASE = "https://api.discogs.com"
+RAW_DIR = Path(__file__).resolve().parents[2] / "data" / "raw"
 
 HEADERS = {
     "User-Agent": "vinyl_rhythm/0.1",
@@ -70,16 +73,38 @@ def fetch_discogs(endpoint, params=None):
     
     raise RuntimeError(f"Gave up on {endpoint} after {MAX_RETRIES} rate-limited attempts")
 
+def cached_fetch(kind, obj_id):
+    file_path = RAW_DIR/kind/f"{obj_id}.json"
+    missing_path = file_path.with_suffix(".missing")
+    
+    if file_path.exists():
+        return json.loads(file_path.read_text(encoding="utf-8"))
+    
+    if missing_path.exists():
+        return None
+    
+    end_point = f"/{kind}/{obj_id}"
+    req_res = fetch_discogs(end_point)
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    
+    if req_res is None:
+        missing_path.touch()
+        return None
+    
+    file_path.write_text(json.dumps(req_res, ensure_ascii=False), encoding="utf-8")
+    
+    return req_res
+
 if __name__ == "__main__":
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
     )
-    
-    start_time = time.time()
-    for attempt in range(70):
-        fetch_discogs("/oauth/identity")
-        fetch_discogs("/releases/999999999999")
-        
-    elapsed = time.time() - start_time
-    print(f"Total loop time: {elapsed:.2f} seconds")
+
+    # Step 2: a real release should be fetched once, then read from the cache
+    print(cached_fetch("releases", 249504)["title"])
+    print(cached_fetch("releases", 249504)["title"])
+
+    # Step 3: a dead ID should be fetched once, then remembered as missing
+    print(cached_fetch("releases", 999999999999))
+    print(cached_fetch("releases", 999999999999))
