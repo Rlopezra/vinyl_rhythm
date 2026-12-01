@@ -28,8 +28,8 @@ Work through the phases from top to bottom. Phases 3 and 4 can be built sequenti
 | **1.1** Authentication & headers | ✅ Done | Configured `DISCOGS_TOKEN` and custom `User-Agent` |
 | **1.2** Rate-limited request wrapper | ✅ Done | Steady ~47 req/min in testing with zero 429s |
 | **1.4** Local JSON caching layer | ✅ Done | Built ahead of Task 1.3 so crawling uses cache from day one |
-| **1.3** Seed extraction / crawler | ⏳ Next  | Resolve the four seed artist IDs and run depth-limited BFS |
-
+| **1.3** Seed extraction / crawler | ✅ Done | Resolve the four seed artist IDs and run depth-limited BFS |
+| **2.1** Building the tables | ⏳ Next  | Building the artist, record release, and credits tables |
 ---
 
 ## Tech Stack
