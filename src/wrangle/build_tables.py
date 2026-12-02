@@ -62,13 +62,67 @@ def build_releases(releases, masters):
     df["master_id"] = df["master_id"].astype("Int64")
     return df
 
+def build_credits(releases):
+    rows = []
+    for r in releases:
+        for artist in r["artists"]:
+            rows.append({
+                "release_id": r["id"],
+                "artist_id": artist.get("id", ""),
+                "name": artist.get("name", ""),
+                "role_raw": artist.get("role") or "Main Artist",
+                "scope": "album" ,
+                "track_position": "None"
+            })
+            
+        for extra_artist in r.get("extraartists", ""):
+            rows.append({
+                "release_id": r["id"],
+                "artist_id": extra_artist.get("id", ""),
+                "name": extra_artist.get("name", ""),
+                "role_raw": extra_artist.get("role", ""),
+                "scope":"album" ,
+                "track_position": "None"
+            })
+            
+        for track in r.get("tracklist", ""):
+            for ex_artist in track.get("extraartists", ""):
+                rows.append({
+                    "release_id": r["id"],
+                    "artist_id": ex_artist.get("id", ""),
+                    "name": ex_artist.get("name", ""),
+                    "role_raw": ex_artist.get("role", ""),
+                    "scope": "track" ,
+                    "track_position": track.get("position", "")
+                })
+    return pd.DataFrame(rows)
+
+def build_artists(df_credits):
+    # 1. keep only rows with a real artist_id (not missing, not 0)
+    # 2. keep just the artist_id and name columns
+    # 3. drop duplicate artist_ids, so each person appears once
+    # 4. return the result
+    pass
+
 if __name__ == "__main__":
     releases = load_releases()
     masters = load_masters()
     df_releases = build_releases(releases, masters)
+    df_credits = build_credits(releases)
+    
+    print("Releases")
     print(df_releases.shape)
     print(df_releases.head(10))
     
     print("compilations:", df_releases["is_compilation"].sum())
     print(df_releases["format"].value_counts().head(8))
     print((df_releases["year"] // 10 * 10).value_counts().sort_index())
+    
+    print("Credits")
+    print(df_credits.shape)
+    print(df_credits.head(10))
+
+    print(df_credits["scope"].value_counts())
+    print("unique artists:", df_credits["artist_id"].nunique())
+    print("missing or 0 ids:", (df_credits["artist_id"].isna() | (df_credits["artist_id"] == 0)).sum())
+    print(df_credits["role_raw"].value_counts().head(25))
