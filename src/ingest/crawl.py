@@ -115,6 +115,23 @@ def crawl(seed_ids, max_depth):
                 
     STATE_PATH.unlink(missing_ok=True)
 
+def crawl_masters():
+    release_master_ids = set()
+    for path in (RAW_DIR / "releases").glob("*.json"):
+        release_data = json.loads(path.read_text(encoding="utf-8"))
+        master_id = release_data.get("master_id")
+        if master_id:
+            release_master_ids.add(master_id)
+            
+    print("distinct masters:", len(release_master_ids))
+            
+    for master_id in release_master_ids:
+        cached_fetch("masters", master_id)
+
+        
+    print("done")
+    
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    crawl(SEED_IDS, 0)
+    crawl_masters()
