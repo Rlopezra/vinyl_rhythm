@@ -29,7 +29,9 @@ Work through the phases from top to bottom. Phases 3 and 4 can be built sequenti
 | **1.2** Rate-limited request wrapper | ✅ Done | Steady ~47 req/min in testing with zero 429s |
 | **1.4** Local JSON caching layer | ✅ Done | Built ahead of Task 1.3 so crawling uses cache from day one |
 | **1.3** Seed extraction / crawler | ✅ Done | Resolve the four seed artist IDs and run depth-limited BFS |
-| **2.1** Building the tables | ⏳ Next  | Building the artist, record release, and credits tables |
+| **2.1** Building the tables | ✅ Done  | Building the artist, record release, and credits tables |
+| **2.2** String normalization and cleaning | ⏳ Next  | Clean and normalize the messy text in the tables |
+
 ---
 
 ## Tech Stack
