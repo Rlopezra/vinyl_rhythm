@@ -98,17 +98,18 @@ def build_credits(releases):
     return pd.DataFrame(rows)
 
 def build_artists(df_credits):
-    # 1. keep only rows with a real artist_id (not missing, not 0)
-    # 2. keep just the artist_id and name columns
-    # 3. drop duplicate artist_ids, so each person appears once
-    # 4. return the result
-    pass
+    df_filtered = df_credits[df_credits["artist_id"].notna() & (df_credits["artist_id"] != 0)]
+    df_filtered = df_filtered[["artist_id", "name"]] 
+    df_filtered = df_filtered.drop_duplicates(subset="artist_id").reset_index(drop=True)
+    
+    return df_filtered
 
 if __name__ == "__main__":
     releases = load_releases()
     masters = load_masters()
     df_releases = build_releases(releases, masters)
     df_credits = build_credits(releases)
+    df_credits = df_credits[df_credits["artist_id"].notna() & (df_credits["artist_id"] != 0)]
     
     print("Releases")
     print(df_releases.shape)
