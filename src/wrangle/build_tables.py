@@ -1,6 +1,7 @@
 import json
 import pandas as pd
 from src.ingest.discogs_client import RAW_DIR
+from src.wrangle.clean import split_roles
 
 def first_name(items):
     if items:
@@ -95,7 +96,10 @@ def build_credits(releases):
                     "scope": "track" ,
                     "track_position": track.get("position", "")
                 })
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+    df = df[df["artist_id"].notna() & (df["artist_id"] != 0)]
+    
+    return df.reset_index(drop=True)
 
 def build_artists(df_credits):
     df_filtered = df_credits[df_credits["artist_id"].notna() & (df_credits["artist_id"] != 0)]
@@ -109,7 +113,9 @@ if __name__ == "__main__":
     masters = load_masters()
     df_releases = build_releases(releases, masters)
     df_credits = build_credits(releases)
-    df_credits = df_credits[df_credits["artist_id"].notna() & (df_credits["artist_id"] != 0)]
+    df_credits["role"] = df_credits["role_raw"].apply(split_roles)   # each cell becomes a list
+    df_credits = df_credits.explode("role")                          # one row per list item
+    
     
     print("Releases")
     print(df_releases.shape)
@@ -122,8 +128,4 @@ if __name__ == "__main__":
     print("Credits")
     print(df_credits.shape)
     print(df_credits.head(10))
-
-    print(df_credits["scope"].value_counts())
-    print("unique artists:", df_credits["artist_id"].nunique())
-    print("missing or 0 ids:", (df_credits["artist_id"].isna() | (df_credits["artist_id"] == 0)).sum())
-    print(df_credits["role_raw"].value_counts().head(25))
+    print(df_credits["role"].value_counts().head(30))
