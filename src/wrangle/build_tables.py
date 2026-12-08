@@ -1,7 +1,7 @@
 import json
 import pandas as pd
 from src.ingest.discogs_client import RAW_DIR
-from src.wrangle.clean import split_roles
+from src.wrangle.clean import split_roles, ROLE_GROUP
 
 def first_name(items):
     if items:
@@ -114,18 +114,20 @@ if __name__ == "__main__":
     df_releases = build_releases(releases, masters)
     df_credits = build_credits(releases)
     df_credits["role"] = df_credits["role_raw"].apply(split_roles)   # each cell becomes a list
-    df_credits = df_credits.explode("role")                          # one row per list item
+    df_credits = df_credits.explode("role")                
+    df_credits["role_group"] = df_credits["role"].map(ROLE_GROUP).fillna("Other")# one row per list item
     
-    
+    """
     print("Releases")
     print(df_releases.shape)
     print(df_releases.head(10))
     
     print("compilations:", df_releases["is_compilation"].sum())
     print(df_releases["format"].value_counts().head(8))
-    print((df_releases["year"] // 10 * 10).value_counts().sort_index())
+    print((df_releases["year"] // 10 * 10).value_counts().sort_index()) """
     
     print("Credits")
     print(df_credits.shape)
     print(df_credits.head(10))
     print(df_credits["role"].value_counts().head(30))
+    print(df_credits["role_group"].value_counts())

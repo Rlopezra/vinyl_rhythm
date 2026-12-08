@@ -8,10 +8,15 @@ ROLE_MAP = {
     "music by": "Songwriter",
     "lyrics by": "Songwriter",
     "songwriter": "Songwriter",
+    "author": "Songwriter",
 
-    # Arranging
+    # Arranging and direction
     "arranged by": "Arranger",
     "arranger": "Arranger",
+    "directed by": "Musical Director",
+    "leader": "Musical Director",
+    "conductor": "Musical Director",
+    "music director": "Musical Director",
 
     # Vocals
     "vocals": "Lead Vocals",
@@ -30,6 +35,7 @@ ROLE_MAP = {
     "tenor saxophone": "Saxophone",
     "alto saxophone": "Saxophone",
     "baritone saxophone": "Saxophone",
+    "soprano saxophone": "Saxophone",
     "flute": "Flute",
 
     # Rhythm section
@@ -42,6 +48,7 @@ ROLE_MAP = {
     "tres": "Tres",
     "guitar": "Guitar",
     "vibraphone": "Vibraphone",
+    "synthesizer": "Keyboards",
 
     # Percussion
     "congas": "Congas",
@@ -56,6 +63,7 @@ ROLE_MAP = {
     "guiro": "Güiro",
     "maracas": "Maracas",
     "shekere": "Shekere",
+    "bata": "Batá",
 
     # Production
     "producer": "Producer",
@@ -66,6 +74,9 @@ ROLE_MAP = {
     "recorded by": "Engineer",
     "mixed by": "Mixing Engineer",
     "mastered by": "Mastering Engineer",
+    "lacquer cut by": "Mastering Engineer",
+    "compiled by": "Compiler",
+    "compilation producer": "Compiler",
 
     # Non-musical
     "liner notes": "Liner Notes",
@@ -73,10 +84,82 @@ ROLE_MAP = {
     "design": "Artwork",
     "art direction": "Artwork",
     "artwork": "Artwork",
+    "cover": "Artwork",
+    "illustration": "Artwork",
+    "concept by": "Artwork",
 
     # Main credits
     "main artist": "Main Artist",
     "accompanied by": "Accompanied By",
+}
+
+ROLE_GROUP = {
+    # Main credits
+    "Main Artist": "Main",
+    "Accompanied By": "Main",
+    "Orchestra": "Main",
+
+    # Vocals
+    "Lead Vocals": "Vocals",
+    "Coro": "Vocals",
+    "Featured Vocalist": "Vocals",
+
+    # Brass and winds
+    "Trumpet": "Brass & Winds",
+    "Trombone": "Brass & Winds",
+    "Saxophone": "Brass & Winds",
+    "Flute": "Brass & Winds",
+    "Flugelhorn": "Brass & Winds",
+
+    # Strings
+    "Violin": "Strings",
+
+    # Rhythm section
+    "Piano": "Rhythm Section",
+    "Bass": "Rhythm Section",
+    "Keyboards": "Rhythm Section",
+    "Vibraphone": "Rhythm Section",
+    "Guitar": "Rhythm Section",
+    "Tres": "Rhythm Section",
+    "Cuatro": "Rhythm Section",
+
+    # Percussion
+    "Percussion": "Percussion",
+    "Congas": "Percussion",
+    "Timbales": "Percussion",
+    "Bongos": "Percussion",
+    "Drums": "Percussion",
+    "Güiro": "Percussion",
+    "Maracas": "Percussion",
+    "Shekere": "Percussion",
+    "Batá": "Percussion",
+    "Marimba": "Percussion",
+
+    # Composition (shapes the sound)
+    "Songwriter": "Composition",
+    "Arranger": "Composition",
+    "Musical Director": "Composition",
+
+    # Production
+    "Producer": "Production",
+    "Engineer": "Production",
+    "Mixing Engineer": "Production",
+    "Mastering Engineer": "Production",
+    "Remix": "Production",
+    "Compiler": "Production",
+    "Programmed By": "Production",
+    "Coordinator": "Production",
+    "Recording Supervisor": "Production",
+
+    # Non-musical
+    "Artwork": "Non-musical",
+    "Liner Notes": "Non-musical",
+
+    # Generic musician credits
+    "Performer": "Other Musician",
+    "Musician": "Other Musician",
+    "Soloist": "Other Musician",
+    "Guest": "Other Musician",
 }
 
 def clean_name(name):
