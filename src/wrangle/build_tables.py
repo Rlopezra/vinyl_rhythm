@@ -1,7 +1,7 @@
 import json
 import pandas as pd
 from src.ingest.discogs_client import RAW_DIR
-from src.wrangle.clean import split_roles, ROLE_GROUP
+from src.wrangle.clean import split_roles, clean_name, ROLE_GROUP
 
 def first_name(items):
     if items:
@@ -113,21 +113,29 @@ if __name__ == "__main__":
     masters = load_masters()
     df_releases = build_releases(releases, masters)
     df_credits = build_credits(releases)
-    df_credits["role"] = df_credits["role_raw"].apply(split_roles)   # each cell becomes a list
+    df_credits["role"] = df_credits["role_raw"].apply(split_roles)
     df_credits = df_credits.explode("role")                
-    df_credits["role_group"] = df_credits["role"].map(ROLE_GROUP).fillna("Other")# one row per list item
+    df_credits["role_group"] = df_credits["role"].map(ROLE_GROUP).fillna("Other")
     
-    """
+    df_artists = build_artists(df_credits)
+    df_artists["name_clean"] = df_artists["name"].apply(clean_name)
+    
+    
     print("Releases")
     print(df_releases.shape)
     print(df_releases.head(10))
     
     print("compilations:", df_releases["is_compilation"].sum())
     print(df_releases["format"].value_counts().head(8))
-    print((df_releases["year"] // 10 * 10).value_counts().sort_index()) """
+    print((df_releases["year"] // 10 * 10).value_counts().sort_index())
     
     print("Credits")
     print(df_credits.shape)
     print(df_credits.head(10))
     print(df_credits["role"].value_counts().head(30))
     print(df_credits["role_group"].value_counts())
+
+    print("Artists")
+    print(df_artists.shape)
+    print(df_artists["artist_id"].is_unique)
+    print(df_artists[df_artists["name"].str.contains(r"\(\d+\)$")].head())
