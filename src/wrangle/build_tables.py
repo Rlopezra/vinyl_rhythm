@@ -108,6 +108,15 @@ def build_artists(df_credits):
     
     return df_filtered
 
+def load_tables():
+    CLEAN_DIR = RAW_DIR.parent / "clean"
+
+    releases = pd.read_parquet(CLEAN_DIR / "releases.parquet")
+    credits = pd.read_parquet(CLEAN_DIR / "credits.parquet")
+    artists = pd.read_parquet(CLEAN_DIR / "artists.parquet")
+    
+    return releases, credits, artists
+
 if __name__ == "__main__":
     releases = load_releases()
     masters = load_masters()
@@ -134,8 +143,34 @@ if __name__ == "__main__":
     print(df_credits.head(10))
     print(df_credits["role"].value_counts().head(30))
     print(df_credits["role_group"].value_counts())
+    before = len(df_credits)
+    df_credits = df_credits.drop_duplicates().reset_index(drop=True)
+    print("duplicate credits removed:", before - len(df_credits))
+    # every credit points to a release that exists
+    assert df_credits["release_id"].isin(df_releases["release_id"]).all()
+    # no credit without an artist
+    assert df_credits["artist_id"].notna().all()
+    # every credited artist is in the artists table
+    assert df_credits["artist_id"].isin(df_artists["artist_id"]).all()
+    # years are either unknown or plausible
+    assert df_releases["year"].dropna().between(1900, 2026).all()
+    print("all sanity checks passed")
 
     print("Artists")
     print(df_artists.shape)
     print(df_artists["artist_id"].is_unique)
     print(df_artists[df_artists["name"].str.contains(r"\(\d+\)$")].head())
+    
+    CLEAN_DIR = RAW_DIR.parent / "clean"
+    CLEAN_DIR.mkdir(parents=True, exist_ok=True)
+    df_releases.to_parquet(CLEAN_DIR / "releases.parquet", index=False)
+    df_credits.to_parquet(CLEAN_DIR / "credits.parquet", index=False)
+    df_artists.to_parquet(CLEAN_DIR / "artists.parquet", index=False)
+    
+    
+    import time
+    start = time.time()
+    releases, credits, artists = load_tables()
+    print(f"loaded in {time.time() - start:.2f}s")
+    print(releases.shape, credits.shape, artists.shape)
+    print(artists.head())
