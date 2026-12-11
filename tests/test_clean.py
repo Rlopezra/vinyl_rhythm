@@ -23,3 +23,4 @@ def test_split_roles_multiple():
 
 def test_split_roles_with_brackets():
     assert split_roles("Photography By [Cover], Design") == ["Artwork", "Artwork"]
+    

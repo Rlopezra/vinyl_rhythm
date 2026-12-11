@@ -32,7 +32,8 @@ Work through the phases from top to bottom. Phases 3 and 4 can be built sequenti
 | **2.1** Building the tables | ✅ Done  | Building the artist, record release, and credits tables |
 | **2.2** String normalization and cleaning | ✅ Done | Clean and normalize the messy text in the tables |
 | **2.3** Checks and saving | ✅ Done   | Dropping duplicate records and verifying data quality|
-| **3.1** Building the graphs | ⏳ Next  | Building the graphs that will be used for the recommendation system|
+| **3.1** Building the graphs | ✅ Done  | Building the graphs that will be used for the recommendation system|
+| **3.2** Projection and weights. | ⏳ Next  | Build the artist–artist graph that connects artist that appear on the same record and how many records they share|
 
 ---
 
