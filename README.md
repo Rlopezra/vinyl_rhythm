@@ -33,7 +33,8 @@ Work through the phases from top to bottom. Phases 3 and 4 can be built sequenti
 | **2.2** String normalization and cleaning | ✅ Done | Clean and normalize the messy text in the tables |
 | **2.3** Checks and saving | ✅ Done   | Dropping duplicate records and verifying data quality|
 | **3.1** Building the graphs | ✅ Done  | Building the graphs that will be used for the recommendation system|
-| **3.2** Projection and weights. | ⏳ Next  | Build the artist–artist graph that connects artist that appear on the same record and how many records they share|
+| **3.2** Projection and weights. | ✅ Done  | Build the artist–artist graph that connects artist that appear on the same record and how many records they share|
+| **3.3** Centrality and communities. | ⏳ Next  | Measure how central each musician is in the collaboration network group musicians into clusters|
 
 ---
 

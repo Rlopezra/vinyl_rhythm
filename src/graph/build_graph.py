@@ -1,7 +1,8 @@
 from src.wrangle.build_tables import load_tables
+from src.wrangle.clean import ROLE_GROUP
 import pandas as pd
 import networkx as nx
-
+from networkx.algorithms import bipartite
 
 INCLUDE_COMPILATIONS = False
 
@@ -17,6 +18,25 @@ ALIASES = {
     402077: 19594,     # Tito Puente And His Orchestra → Tito Puente
     4469331: 29812,    # Willie Colon Y Su Orquesta → Willie Colón
     2965104: 405854,   # Frankie Ruiz Y Su Orquesta → Frankie Ruiz
+}
+
+GROUP_WEIGHT = {
+    "Main": 1.0,
+    "Composition": 0.9,
+    "Vocals": 0.8,
+    "Brass & Winds": 0.8,
+    "Rhythm Section": 0.8,
+    "Percussion": 0.8,
+    "Strings": 0.8,
+    "Other Musician": 0.6,
+    "Production": 0.5,
+}
+DEFAULT_WEIGHT = 0.5
+
+ROLE_TO_WEIGHT = {
+    role: GROUP_WEIGHT[group]
+    for role, group in ROLE_GROUP.items()
+    if group in GROUP_WEIGHT
 }
 
 def edge_credits(credits, releases):
@@ -54,6 +74,19 @@ def build_bipartite(pairs, releases, artists):
                    roles=row.roles, n_credits=row.n_credits)
     return B
 
+def set_edge_weights(B, default_weight=0):
+    for u, v, data in B.edges(data=True):
+        roles = data.get("roles")
+        
+        data["weight"] = max(
+                        (ROLE_TO_WEIGHT.get(role, default_weight) for role in roles),
+                        default=default_weight,
+                    ) if roles else default_weight
+            
+def project_artists(B):
+    artist_nodes = [n for n, k in nx.get_node_attributes(B, "kind").items() if k == "artist"]
+    
+    return bipartite.weighted_projected_graph(B, artist_nodes)
 
 if __name__ == "__main__":
     releases, credits, artists = load_tables()
@@ -70,18 +103,11 @@ if __name__ == "__main__":
     )
     
     B = build_bipartite(pairs, releases, artists)
-    print("nodes:", B.number_of_nodes(), "edges:", B.number_of_edges())
+    set_edge_weights(B)
+               
+    G = project_artists(B)
+    print("artists:", G.number_of_nodes(), "collaborations:", G.number_of_edges())
 
-    kinds = nx.get_node_attributes(B, "kind")
-    bad = [(u, v) for u, v in B.edges() if kinds[u] == kinds[v]]
-    print("edges linking the same kind:", len(bad))   # must be 0
-
-    n_releases = sum(1 for n, k in kinds.items() if k == "release")
-    n_artists = sum(1 for n, k in kinds.items() if k == "artist")
-    print("releases:", n_releases, "artists:", n_artists)
-
-    # artists on the most releases
-    artist_nodes = [n for n, k in kinds.items() if k == "artist"]
-    top = sorted(artist_nodes, key=B.degree, reverse=True)[:15]
-    for n in top:
-        print(B.nodes[n]["name"], B.degree(n))
+    top = sorted(G.edges(data=True), key=lambda e: e[2]["weight"], reverse=True)[:15]
+    for u, v, d in top:
+        print(G.nodes[u]["name"], "—", G.nodes[v]["name"], d["weight"])
