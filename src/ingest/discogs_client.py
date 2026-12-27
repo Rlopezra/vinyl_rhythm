@@ -45,7 +45,14 @@ def fetch_discogs(endpoint, params=None):
         endpoint = BASE + endpoint
 
     for attempt in range(MAX_RETRIES):
-        resp = session.get(endpoint, params=params, timeout=10)
+        try:
+            resp = session.get(endpoint, params=params, timeout=10)
+        except (requests.ConnectionError, requests.Timeout) as e:
+            wait = BACKOFF_BASE * 2 ** attempt
+            logger.warning("%s on %s, waiting %ss (attempt %s/%s)",
+                           type(e).__name__, endpoint, wait, attempt + 1, MAX_RETRIES)
+            time.sleep(wait)
+            continue
         logger.info("%s remaining=%s %s", resp.status_code, resp.headers.get("X-Discogs-Ratelimit-Remaining"), endpoint)
 
         remaining = int(resp.headers.get("X-Discogs-Ratelimit-Remaining", 0))
@@ -71,7 +78,7 @@ def fetch_discogs(endpoint, params=None):
         #This captures rare non-200 success code
         raise RuntimeError(f"Unexpected status {resp.status_code} for {resp.url}")
     
-    raise RuntimeError(f"Gave up on {endpoint} after {MAX_RETRIES} rate-limited attempts")
+    raise RuntimeError(f"Gave up on {endpoint} after {MAX_RETRIES} failed attempts")
 
 def cached_fetch(kind, obj_id):
     file_path = RAW_DIR/kind/f"{obj_id}.json"

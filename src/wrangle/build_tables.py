@@ -9,8 +9,8 @@ def first_name(items):
     return None
 
 def is_compilation(release):
-    for format in release.get("formats") or []:
-        if "Compilation" in format.get("descriptions") or []:
+    for format in (release.get("formats") or []):
+        if "Compilation" in (format.get("descriptions") or []):
             return True
     return False
 

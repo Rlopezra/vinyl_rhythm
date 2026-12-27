@@ -5,6 +5,9 @@ build/
 dist/
 wheels/
 *.egg-info
+depth1.log
+graph_no_production.log
+graph_with_production.log
 
 # Virtual environments
 .env

@@ -9,19 +9,28 @@ from src.ingest.discogs_client import RAW_DIR
 GRAPH_DIR = RAW_DIR.parent / "graph"
 
 INCLUDE_COMPILATIONS = False
+LATIN_ONLY = True
 
 EDGE_GROUPS = {
     "Main", "Vocals", "Brass & Winds", "Rhythm Section",
     "Percussion", "Strings", "Other Musician",
-    "Composition", "Production",
+    "Composition", 
 }
 # excluded: "Non-musical" (artwork, liner notes) and "Other" (unmapped one-off roles)
 
 # Merging the records of these artsits with their orchesta to their main id
 ALIASES = {
-    402077: 19594,     # Tito Puente And His Orchestra → Tito Puente
+    # Tito Puente's ensembles → Tito Puente
+    402077: 19594,     # Tito Puente And His Orchestra
+    862153: 19594,     # Tito Puente & His Latin Ensemble
+    392761: 19594,     # Tito Puente & His Conjunto
+    3284370: 19594,    # Tito Puente Band
+    # Other seeds' orchestras
     4469331: 29812,    # Willie Colon Y Su Orquesta → Willie Colón
     2965104: 405854,   # Frankie Ruiz Y Su Orquesta → Frankie Ruiz
+    # Same person, several Discogs entries
+    1776582: 2218992,  # Tite Curet Alonso → Catalino Curet Alonso
+    3554733: 2218992,  # Curet Alonso → Catalino Curet Alonso
 }
 
 GROUP_WEIGHT = {
@@ -45,13 +54,16 @@ ROLE_TO_WEIGHT = {
 
 def edge_credits(credits, releases):
     merged = credits.merge(
-        releases[["release_id", "is_compilation"]],
+        releases[["release_id", "is_compilation", "genres"]],
         on="release_id",
         how="left",
     )
     if not INCLUDE_COMPILATIONS:
         merged = merged[~merged["is_compilation"]]
-
+        
+    if LATIN_ONLY:
+        merged = merged[merged["genres"].apply(lambda g: "Latin" in list(g))]
+        
     merged = merged[merged["role_group"].isin(EDGE_GROUPS)]
     merged["artist_id"] = merged["artist_id"].replace(ALIASES)
 
@@ -95,6 +107,8 @@ def project_artists(B):
 if __name__ == "__main__":
     releases, credits, artists = load_tables()
 
+    print(artists[artists["name_clean"].str.contains("Curet|Tito Puente", regex=True)])
+    
     edges = edge_credits(credits, releases)
     
     pairs = (
@@ -105,22 +119,75 @@ if __name__ == "__main__":
         )
         .reset_index()
     )
-    
+
     B = build_bipartite(pairs, releases, artists)
     set_edge_weights(B)
-               
-    G = project_artists(B)
-    degree = nx.degree_centrality(G)
-    eigen = nx.eigenvector_centrality(G, weight="weight", max_iter=1000)
-    SEEDS = {"a19594", "a29812", "a405854", "a21581"}
-    between = nx.betweenness_centrality(G)
-    communities = nx.community.louvain_communities(G, weight="weight", seed=42)
     
+    G = project_artists(B)
+
+    # --- Check 1: size and structure ---
+    print("bipartite:", B.number_of_nodes(), "nodes,", B.number_of_edges(), "edges")
+    print("artists:", G.number_of_nodes(), "collaborations:", G.number_of_edges())
+    print("isolates:", nx.number_of_isolates(G))
+
+    components = sorted(nx.connected_components(G), key=len, reverse=True)
+    giant = components[0]
+    print("components:", len(components), "| largest 5:", [len(c) for c in components[:5]])
+    print(f"largest component: {len(giant) / G.number_of_nodes():.1%} of artists")
+
+    SEEDS = {"a19594", "a29812", "a405854", "a21581"}
+    for s in SEEDS:
+        print(" ", G.nodes[s]["name"], "in largest component:", s in giant)
+
+    # --- Centrality ---
+    degree = nx.degree_centrality(G)
+    eigen_giant = nx.eigenvector_centrality(G.subgraph(giant), weight="weight", max_iter=1000)
+    eigen = {a: eigen_giant.get(a, 0.0) for a in G}       # 0 for artists outside the largest component
+    between = nx.betweenness_centrality(G, k=500, seed=42)
+
+    def top_n(scores, n=15, skip=()):
+        ranked = sorted(scores, key=scores.get, reverse=True)
+        return [(G.nodes[a]["name"], round(scores[a], 3)) for a in ranked if a not in skip][:n]
+
+    # --- Check 2: who is central ---
+    print("\ndegree, no seeds:", top_n(degree, skip=SEEDS))
+    print("\neigenvector, no seeds:", top_n(eigen, skip=SEEDS))
+    print("\nbetweenness, no seeds:", top_n(between, skip=SEEDS))
+
+    # --- Communities ---
+    communities = nx.community.louvain_communities(G, weight="weight", seed=42)
+    ordered = sorted(communities, key=len, reverse=True)
+
+    # --- Check 3: does each community look like an era? ---
+    print("\ncommunities:", len(ordered))
+    for i, c in enumerate(ordered[:10]):
+        top = sorted(c, key=lambda a: eigen[a], reverse=True)[:5]
+        rels = {r for a in c for r in B.neighbors(a)}
+        years = [B.nodes[r]["year"] for r in rels if B.nodes[r]["year"]]
+        median = pd.Series(years).median() if years else None
+        print(i, len(c), "median year:", median, [G.nodes[a]["name"] for a in top])
+
+    for s in SEEDS:
+        cid = next(i for i, c in enumerate(ordered) if s in c)
+        print(" ", G.nodes[s]["name"], "is in community", cid)
+
+    # --- Check 4: bridges, with the seeds they link and their roles ---
+    def describe(artist_id):
+        name = G.nodes[artist_id]["name"]
+        seeds = [G.nodes[s]["name"] for s in SEEDS if G.has_edge(artist_id, s)]
+        roles = sorted({r for rel in B.neighbors(artist_id) for r in B.edges[artist_id, rel]["roles"]})
+        print(f"  {name}: links to {seeds} | roles: {roles[:6]}")
+
+    print("\ntop bridges:")
+    ranked = sorted(between, key=between.get, reverse=True)
+    for a in [a for a in ranked if a not in SEEDS][:10]:
+        describe(a)
+
+    # --- Store results on the graph and save ---
     nx.set_node_attributes(G, degree, "degree")
     nx.set_node_attributes(G, eigen, "eigenvector")
     nx.set_node_attributes(G, between, "betweenness")
-
-    ordered = sorted(communities, key=len, reverse=True)
+    
     community_id = {a: i for i, c in enumerate(ordered) for a in c}
     nx.set_node_attributes(G, community_id, "community_id")
 
@@ -129,7 +196,4 @@ if __name__ == "__main__":
         pickle.dump(G, f)
     with open(GRAPH_DIR / "bipartite.pkl", "wb") as f:
         pickle.dump(B, f)
-        
-    with open(GRAPH_DIR / "artists.pkl", "rb") as f:
-        G2 = pickle.load(f)
-    print(G2.number_of_nodes(), G2.number_of_edges(), G2.nodes["a19594"]["community_id"])
+    print("\nsaved graphs to", GRAPH_DIR)

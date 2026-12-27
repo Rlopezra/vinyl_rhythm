@@ -37,7 +37,16 @@ ROLE_MAP = {
     "baritone saxophone": "Saxophone",
     "soprano saxophone": "Saxophone",
     "flute": "Flute",
-
+    "clarinet": "Clarinet",
+    "bass clarinet": "Clarinet",
+    "reeds": "Reeds",
+    "bass trombone": "Trombone",
+    "french horn": "French Horn",
+    
+    # Strings
+    "strings": "Strings",
+    "cello": "Cello",
+    
     # Rhythm section
     "piano": "Piano",
     "bass": "Bass",
@@ -49,7 +58,11 @@ ROLE_MAP = {
     "guitar": "Guitar",
     "vibraphone": "Vibraphone",
     "synthesizer": "Keyboards",
-
+    "electric piano": "Keyboards",
+    "organ": "Keyboards",
+    "electric guitar": "Guitar",
+    "acoustic guitar": "Guitar",
+    
     # Percussion
     "congas": "Congas",
     "conga": "Congas",
@@ -64,6 +77,8 @@ ROLE_MAP = {
     "maracas": "Maracas",
     "shekere": "Shekere",
     "bata": "Batá",
+    "cowbell": "Cowbell",
+    "claves": "Claves",
 
     # Production
     "producer": "Producer",
@@ -77,7 +92,10 @@ ROLE_MAP = {
     "lacquer cut by": "Mastering Engineer",
     "compiled by": "Compiler",
     "compilation producer": "Compiler",
-
+    "edited by": "Engineer",
+    "remastered by": "Mastering Engineer",
+    "supervised by": "Producer",
+    
     # Non-musical
     "liner notes": "Liner Notes",
     "photography by": "Artwork",
@@ -87,6 +105,10 @@ ROLE_MAP = {
     "cover": "Artwork",
     "illustration": "Artwork",
     "concept by": "Artwork",
+    "sleeve notes": "Liner Notes",
+    "management": "Business",
+    "a&r": "Business",
+    "design concept": "Artwork",
 
     # Main credits
     "main artist": "Main Artist",
@@ -110,6 +132,8 @@ ROLE_GROUP = {
     "Saxophone": "Brass & Winds",
     "Flute": "Brass & Winds",
     "Flugelhorn": "Brass & Winds",
+    "Clarinet": "Brass & Winds",
+    "French Horn": "Brass & Winds",
 
     # Strings
     "Violin": "Strings",
@@ -160,6 +184,13 @@ ROLE_GROUP = {
     "Musician": "Other Musician",
     "Soloist": "Other Musician",
     "Guest": "Other Musician",
+    "Reeds": "Brass & Winds",
+    "Strings": "Strings",
+    "Cello": "Strings",
+    "Cowbell": "Percussion",
+    "Claves": "Percussion",
+    "Ensemble": "Other Musician",
+    "Business": "Non-musical",
 }
 
 def clean_name(name):
