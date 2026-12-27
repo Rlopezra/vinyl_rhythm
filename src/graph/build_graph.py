@@ -3,6 +3,10 @@ from src.wrangle.clean import ROLE_GROUP
 import pandas as pd
 import networkx as nx
 from networkx.algorithms import bipartite
+import pickle
+from src.ingest.discogs_client import RAW_DIR
+
+GRAPH_DIR = RAW_DIR.parent / "graph"
 
 INCLUDE_COMPILATIONS = False
 
@@ -106,8 +110,26 @@ if __name__ == "__main__":
     set_edge_weights(B)
                
     G = project_artists(B)
-    print("artists:", G.number_of_nodes(), "collaborations:", G.number_of_edges())
+    degree = nx.degree_centrality(G)
+    eigen = nx.eigenvector_centrality(G, weight="weight", max_iter=1000)
+    SEEDS = {"a19594", "a29812", "a405854", "a21581"}
+    between = nx.betweenness_centrality(G)
+    communities = nx.community.louvain_communities(G, weight="weight", seed=42)
+    
+    nx.set_node_attributes(G, degree, "degree")
+    nx.set_node_attributes(G, eigen, "eigenvector")
+    nx.set_node_attributes(G, between, "betweenness")
 
-    top = sorted(G.edges(data=True), key=lambda e: e[2]["weight"], reverse=True)[:15]
-    for u, v, d in top:
-        print(G.nodes[u]["name"], "—", G.nodes[v]["name"], d["weight"])
+    ordered = sorted(communities, key=len, reverse=True)
+    community_id = {a: i for i, c in enumerate(ordered) for a in c}
+    nx.set_node_attributes(G, community_id, "community_id")
+
+    GRAPH_DIR.mkdir(parents=True, exist_ok=True)
+    with open(GRAPH_DIR / "artists.pkl", "wb") as f:
+        pickle.dump(G, f)
+    with open(GRAPH_DIR / "bipartite.pkl", "wb") as f:
+        pickle.dump(B, f)
+        
+    with open(GRAPH_DIR / "artists.pkl", "rb") as f:
+        G2 = pickle.load(f)
+    print(G2.number_of_nodes(), G2.number_of_edges(), G2.nodes["a19594"]["community_id"])
