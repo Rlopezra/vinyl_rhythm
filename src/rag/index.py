@@ -1,13 +1,26 @@
 import pickle
 import pandas as pd
 from src.wrangle.build_tables import load_tables
-from src.wrangle.clean import clean_name
+from src.wrangle.clean import ROLE_GROUP, clean_name
 from src.ingest.discogs_client import RAW_DIR
 from collections import Counter
-
+from src.graph.build_graph import ALIASES
 
 GRAPH_DIR = RAW_DIR.parent / "graph"
 RAG_DIR = RAW_DIR.parent / "rag"
+CURATION_DIR = RAW_DIR.parent.parent / "data_curation"
+
+INSTRUMENT_GROUPS = {
+    "Vocals", 
+    "Brass & Winds", 
+    "Rhythm Section",
+    "Percussion", 
+    "Strings", 
+    "Other Musician",
+    }
+
+INSTRUMENT_ROLES = {role for role, group in ROLE_GROUP.items() if group in INSTRUMENT_GROUPS}
+
 
 SCENE_NAMES = {
     0: "Cuban and Caribbean classics: son, mambo, guaracha, bolero",
@@ -22,6 +35,17 @@ SCENE_NAMES = {
     9: "New York Latin jazz and salsa session players",
     10: "Latin American ballads and boleros",
     11: "Cuban jazz, Chucho Valdés generation",
+}
+
+GROUP_ORDER = {
+    "Main": 0, 
+    "Composition": 1, 
+    "Vocals": 2, 
+    "Brass & Winds": 3,
+    "Rhythm Section": 3, 
+    "Percussion": 3, 
+    "Strings": 3, 
+    "Other Musician": 4,
 }
 
 def load_graph_release_ids():
@@ -40,17 +64,42 @@ def release_scenes(B, G):
             scenes[int(node[1:])] = SCENE_NAMES[cid]
     return scenes
 
-GROUP_ORDER = {"Main": 0, "Composition": 1, "Vocals": 2, "Brass & Winds": 3,
-               "Rhythm Section": 3, "Percussion": 3, "Strings": 3, "Other Musician": 4}
 
-def build_personnel(credits, release_ids):
-    filtered_df = credits[(credits["release_id"].isin(release_ids)) & (credits["role_group"].isin(GROUP_ORDER))]
-    filtered_df["order"] = credits["role_group"].map(GROUP_ORDER)
-    filtered_df.loc[filtered_df["role"] == "Songwriter", "order"] = 5
-    filtered_df["name_clean"] = filtered_df["name"].apply(clean_name)
-    grouped_df = filtered_df.groupby(["release_id", "name_clean"]).agg(roles=("role", lambda r: sorted(set(r))), order=("order", "min")).reset_index()
-    grouped_df["text"] = grouped_df.apply(lambda row: f"{row["name_clean"]} ({', '.join(row["roles"])})", axis=1)
-    personnel = (grouped_df.sort_values(by=["release_id", "order"]).groupby("release_id").head(15).groupby("release_id")["text"].apply("; ".join))
+def load_known_for():
+    df = pd.read_csv(CURATION_DIR / "artist_instruments.csv")
+    df = df[df["verified"].fillna("").str.strip() != ""]
+    return dict(zip(df["artist_id"], df["verified"].str.replace("; ", ", ")))
+
+
+def build_personnel(credits, release_ids, known_for):
+    df = credits[credits["release_id"].isin(release_ids) &
+                 credits["role_group"].isin(GROUP_ORDER)].copy()
+    df = df[df["name"].str.strip() != ""]
+    df["order"] = df["role_group"].map(GROUP_ORDER)
+    df.loc[df["role"] == "Songwriter", "order"] = 5
+    df["name_clean"] = df["name"].apply(clean_name)
+
+    grouped = (
+        df.groupby(["release_id", "artist_id", "name_clean"])
+        .agg(roles=("role", lambda r: sorted(set(r))), order=("order", "min"))
+        .reset_index()
+    )
+
+    def person_text(row):
+        text = f"{row['name_clean']} ({', '.join(row['roles'])}"
+        has_instrument = any(r in INSTRUMENT_ROLES for r in row["roles"])
+        known = known_for.get(ALIASES.get(row["artist_id"], row["artist_id"]))
+        if known and not has_instrument and "Main Artist" in row["roles"]:
+            text += f"; known for: {known}"
+        return text + ")"
+
+    grouped["text"] = grouped.apply(person_text, axis=1)
+
+    personnel = (
+        grouped.sort_values(["release_id", "order"])
+        .groupby("release_id").head(15)
+        .groupby("release_id")["text"].apply("; ".join)
+    )
     return personnel.to_dict()
 
 def build_doc(row, personnel_text, scene):
@@ -60,7 +109,8 @@ def build_doc(row, personnel_text, scene):
     if not pd.isna(row.year):
         parts.append(f"Year: {row.year} ({row.year // 10 * 10}s)")
         
-    parts.append(f"Scene: {scene}")
+    if scene:
+        parts.append(f"Scene: {scene}")
     
     parts.append(f"Label: {row.label}")
     
@@ -79,35 +129,72 @@ def build_doc(row, personnel_text, scene):
         parts.append(f"Tracklist: {row.tracklist_text}")
     return " | ".join(parts)
     
+def write_review_file(credits, artists, thin_ids, top_n=50):
+    path = CURATION_DIR / "artist_instruments.csv"
+    if path.exists():
+        print("review file already exists, not overwriting:", path)
+        return
+
+    c = credits.copy()
+    c["artist_id"] = c["artist_id"].replace(ALIASES)
+    
+    mains = c[c["release_id"].isin(thin_ids) & (c["role"] == "Main Artist")]
+
+    counts = mains.groupby("artist_id").size().sort_values(ascending=False).head(top_n)
+    counts = counts.reset_index(name="thin_releases")
+    counts = counts.merge(artists[["artist_id", "name_clean"]], on="artist_id", how="left")
+
+    proposed = c[c["artist_id"].isin(counts["artist_id"]) & c["role_group"].isin(INSTRUMENT_GROUPS)]
+    result = (proposed.groupby(["artist_id", "role"])
+        .size()
+        .reset_index(name="count")
+        .sort_values(["artist_id", "count"], ascending=[True, False])
+        .assign(role_count=lambda df: df["role"] + " (" + df["count"].astype(str) + ")")
+        .groupby("artist_id")["role_count"]
+        .agg(", ".join)
+        .reset_index(name="roles")
+    )
+
+    review = counts.merge(result, on="artist_id", how="left")
+    review["roles"] = review["roles"].fillna("")
+    review["verified"] = ""
+    review = review.rename(columns={"name_clean": "name", "roles": "proposed"})
+    review = review[["artist_id", "name", "thin_releases", "proposed", "verified"]]
+
+    CURATION_DIR.mkdir(parents=True, exist_ok=True)
+    review.to_csv(path, index=False)
+    print("wrote", len(review), "artists to", path)
+
 if __name__ == "__main__":
     with open(GRAPH_DIR / "artists.pkl", "rb") as f:
         G = pickle.load(f)
     with open(GRAPH_DIR / "bipartite.pkl", "rb") as f:
         B = pickle.load(f)
     releases, credits, artists = load_tables()
-    release_ids = load_graph_release_ids()
-    print("releases to index:", len(release_ids))
 
-    personnel = build_personnel(credits, release_ids)
-    print("with personnel:", len(personnel))
-    print(personnel.get(6470180))
-    
+    # releases to index = the graph's releases (B is already loaded, so read them from it)
+    release_ids = [int(n[1:]) for n, k in B.nodes(data="kind") if k == "release"]
     graph_releases = releases[releases["release_id"].isin(release_ids)]
+
+    # build the documents
+    known_for = load_known_for()
+    personnel = build_personnel(credits, release_ids, known_for)
     
     scenes = release_scenes(B, G)
-    
     docs = {row.release_id: build_doc(row, personnel.get(row.release_id), scenes.get(row.release_id))
             for row in graph_releases.itertuples()}
     print("documents:", len(docs))
-    for rid in list(docs)[:5]:
-        print(docs[rid])
-        print()
 
-    no_styles = sum(1 for row in graph_releases.itertuples() if len(row.styles) == 0)
-    main_only = sum(1 for rid in release_ids if personnel.get(rid, "").count(";") == 0)
-    print("no styles:", no_styles, "| only one person credited:", main_only, "of", len(release_ids))
-    
+    # save
     RAG_DIR.mkdir(parents=True, exist_ok=True)
     df_docs = pd.DataFrame({"release_id": list(docs.keys()), "doc": list(docs.values())})
     df_docs.to_parquet(RAG_DIR / "docs.parquet", index=False)
     print("saved", len(df_docs), "documents")
+
+    # --- temporary: which main artists account for the thin documents? ---
+    print(personnel.get(13252923))
+    print(personnel.get(10704678))
+    print(releases[releases["title"].str.contains("Tranquilidad|Seguire Sin Ti", regex=True)]
+          [["release_id", "title", "year"]])
+    for rid in [13252923, 10704678]:
+        print(personnel.get(rid))

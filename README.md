@@ -35,7 +35,9 @@ Work through the phases from top to bottom. Phases 3 and 4 can be built sequenti
 | **3.1** Building the graphs | ✅ Done  | Building the graphs that will be used for the recommendation system|
 | **3.2** Projection and weights | ✅ Done  | Build the artist–artist graph that connects artist that appear on the same record and how many records they share|
 | **3.3** Centrality and communities | ✅ Done | Measure how central each musician is in the collaboration network group musicians into clusters|
-| **4.1** Rich text document construction | ⏳ Next  | Turn each release into a searchable text description of its sound, style and personnel|
+| **4.1** Rich text document construction | ✅ Done  | Turn each release into a searchable text description of its sound, style and personnel|
+| **4.2** Embedding generation| ✅ Done |  Turned each release description into a 384-number vector that captures its sound and style, so records can be searched by meaning |
+| **4.3** Storring our embeddings| ⏳ Next  | Storing the embeddings in a ChromaDB to facilitate querying|
 ---
 
 ## Tech Stack
