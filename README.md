@@ -37,7 +37,8 @@ Work through the phases from top to bottom. Phases 3 and 4 can be built sequenti
 | **3.3** Centrality and communities | ✅ Done | Measure how central each musician is in the collaboration network group musicians into clusters|
 | **4.1** Rich text document construction | ✅ Done  | Turn each release into a searchable text description of its sound, style and personnel|
 | **4.2** Embedding generation| ✅ Done |  Turned each release description into a 384-number vector that captures its sound and style, so records can be searched by meaning |
-| **4.3** Storring our embeddings| ⏳ Next  | Storing the embeddings in a ChromaDB to facilitate querying|
+| **4.3** Storring our embeddings| ✅ Done   | Storing the embeddings in a ChromaDB to facilitate querying|
+| **5.1** Structural graph recommender | ⏳ Next  | Creating a function that returns the nearest neighbors in the graph|
 ---
 
 ## Tech Stack
