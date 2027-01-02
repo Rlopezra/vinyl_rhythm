@@ -25,7 +25,7 @@ Work through the phases from top to bottom. Phases 3 and 4 can be built sequenti
 
 | Task | Status | Notes |
 | :--- | :--- | :--- |
-| **1.1** Authentication & headers | ✅ Done | Configured `DISCOGS_TOKEN` and custom `User-Agent` |
+| **1.1** Authentication & headers | ✅ Done   | Configured `DISCOGS_TOKEN` and custom `User-Agent` |
 | **1.2** Rate-limited request wrapper | ✅ Done | Steady ~47 req/min in testing with zero 429s |
 | **1.4** Local JSON caching layer | ✅ Done | Built ahead of Task 1.3 so crawling uses cache from day one |
 | **1.3** Seed extraction / crawler | ✅ Done | Resolve the four seed artist IDs and run depth-limited BFS |
@@ -38,10 +38,11 @@ Work through the phases from top to bottom. Phases 3 and 4 can be built sequenti
 | **4.1** Rich text document construction | ✅ Done  | Turn each release into a searchable text description of its sound, style and personnel|
 | **4.2** Embedding generation| ✅ Done |  Turned each release description into a 384-number vector that captures its sound and style, so records can be searched by meaning |
 | **4.3** Storring our embeddings| ✅ Done | Storing the embeddings in a ChromaDB to facilitate querying|
-| **5.1** Structural graph recommender | ✅ Done  | Creating a function that returns the nearest neighbors in the graph|
-| **5.2** Semanitc vector recommender | ⏳ Next  | Find albums whose stored E5 vectors are closest to the anchor's in Chroma, giving "sounds alike" matches that don't depend on shared musicians|
+| **5.1** Structural graph recommender | ✅ Done    | Creating a function that returns the nearest neighbors in the graph|
+| **5.2** Semanitc vector recommender | ✅ Done    | Find albums whose stored E5 vectors are closest to the anchor's in Chroma, giving "sounds alike" matches that don't depend on shared musicians|
 ---
-
+| **5.3** Blending scores | ⏳ Next  | Creating a new score that blends the results graph and vector results|
+---
 ## Tech Stack
 
 | Layer | Libraries / Tools | Role |

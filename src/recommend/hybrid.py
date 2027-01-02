@@ -3,6 +3,7 @@ from src.ingest.discogs_client import RAW_DIR
 import pandas as pd
 import math
 from src.wrangle.build_tables import load_tables
+from src.rag.store import get_collection
 
 GRAPH_DIR = RAW_DIR.parent / "graph"
 
@@ -52,6 +53,38 @@ def graph_candidates(B, anchor, master_of, top_k=10, method="adamic_adar"):
 
     return [(c, scores_jaccard[c], scores_aa[c], sorted(shared_by[c])) for c in top]
 
+def vector_candidates(col, anchor, top_k=10):
+    anchor_id = anchor[1:]   # "r6470180" → "6470180" (Chroma IDs are plain strings)
+
+    got = col.get(ids=[anchor_id], include=["embeddings"])
+    vec = got["embeddings"][0]
+
+    res = col.query(query_embeddings=[vec], n_results=top_k * 3,
+                    include=["metadatas", "distances"])
+
+    scores, metas = {}, {}
+    for cid, dist, meta in zip(res["ids"][0], res["distances"][0], res["metadatas"][0]):
+        if cid == anchor_id:
+            continue
+        node = f"r{cid}"
+        scores[node] = 1 - dist
+        metas[node] = meta
+    return scores, metas
+
+def top_unique(scores, anchor, master_of, top_k, tiebreak=None):
+    key = (lambda c: (scores[c], tiebreak[c])) if tiebreak else scores.get
+    seen = {master_of.get(int(anchor[1:]))}
+    top = []
+    for cand in sorted(scores, key=key, reverse=True):
+        m = master_of.get(int(cand[1:]))
+        if not pd.isna(m):
+            if m in seen:
+                continue
+            seen.add(m)
+        top.append(cand)
+        if len(top) == top_k:
+            break
+    return top
 
 if __name__ == "__main__":
     B = load_bipartite()
@@ -69,3 +102,10 @@ if __name__ == "__main__":
             print(f"\n=== {method} ===")
             for cand, j, aa, shared in graph_candidates(B, anchor, master_of, top_k=10, method=method):
                 print(f"J {j:.3f}  AA {aa:.3f}  {B.nodes[cand]['title']} ({B.nodes[cand]['year']})")
+                
+    col = get_collection()
+    for anchor in ["r6470180", "r3372754", "r17216473"]:
+        print(f"\n-------- {B.nodes[anchor]['title']} ({anchor}) --------")
+        scores, metas = vector_candidates(col, anchor, top_k=10)
+        for c in top_unique(scores, anchor, master_of, 10):
+            print(f"{scores[c]:.3f}  {metas[c]['title']} ({metas[c].get('year')})  {metas[c].get('scene', '')}")
