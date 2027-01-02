@@ -106,60 +106,35 @@ def blend(scores_by_source, weights):
         
     return fused, norm
 
-def hybrid(B, col, anchor, master_of, weights, top_k=10):
-    # 1. graph side: full scores, then the top POOL unique candidates
+def hybrid_pools(B, col, anchor, master_of):
     aa, jac, shared_by = graph_scores(B, anchor)
     g_pool = top_unique(aa, anchor, master_of, POOL, tiebreak=jac)
-    graph = {c: aa[c] for c in g_pool}
-
-    # 2. vector side: the top POOL unique candidates
-    v_scores, metas = vector_candidates(col, anchor, top_k=POOL)
+    v_scores, _ = vector_candidates(col, anchor, top_k=POOL)
     v_pool = top_unique(v_scores, anchor, master_of, POOL)
-    vector = {c: v_scores[c] for c in v_pool}
+    return {c: aa[c] for c in g_pool}, {c: v_scores[c] for c in v_pool}, shared_by
 
-    # 3. blend, then a final dedup and top_k
+def hybrid_rank(graph, vector, weights, anchor, master_of, top_k=10):
     fused, norm = blend({"graph": graph, "vector": vector}, weights)
-    final = top_unique(fused, anchor, master_of, top_k)
+    return top_unique(fused, anchor, master_of, top_k), fused, norm
 
-    # 4. return everything the app will need
-    return [{
-        "release": c,
-        "score": fused[c],
-        "graph": norm["graph"].get(c, 0.0),
-        "vector": norm["vector"].get(c, 0.0),
-        "shared": sorted(shared_by.get(c, [])),
-    } for c in final]
-    
 if __name__ == "__main__":
     B = load_bipartite()
     releases, credits, artists = load_tables()
     master_of = dict(zip(releases["release_id"], releases["master_id"]))
     col = get_collection()
 
-    def title(node):
-        return f"{B.nodes[node]['title']} ({B.nodes[node]['year']})"
-
     OUT_OF_THIS_WORLD = "r6470180"
     EL_JUICIO_THIN = "r17216473"
 
-    # 1. refactor check: should match the 5.1 results exactly
-    print("=== graph only (5.1 check) ===")
-    for cand, jac, aa, shared in graph_candidates(B, OUT_OF_THIS_WORLD, master_of, top_k=5):
-        print(f"AA {aa:.3f}  J {jac:.3f}  {title(cand)}")
 
     # 2. the outline's done-when: w = 1 pure personnel, w = 0 pure sound
-    for w in [1.0, 0.5, 0.0]:
-        print(f"\n=== Out Of This World, graph weight {w} ===")
-        results = hybrid(B, col, OUT_OF_THIS_WORLD, master_of, {"graph": w, "vector": 1 - w})
-        for r in results:
-            print(f"{r['score']:.2f}  G {r['graph']:.2f}  V {r['vector']:.2f}  {title(r['release'])}")
+    print("=== Veryfying Hybrid ===")
+    g_pool, v_pool, shared_by = hybrid_pools(B, col, EL_JUICIO_THIN, master_of)
+    w = .65
+    top, fused, norm = hybrid_rank(g_pool, v_pool, {"graph": w, "vector": 1 - w}, EL_JUICIO_THIN, master_of, top_k=15)
+    
+    for c in top:
+        t = B.nodes[c]
+        print(f"{fused[c]:.2f}  G {norm['graph'].get(c, 0):.2f}  V {norm['vector'].get(c, 0):.2f}  "
+              f"{t['title']} ({t['year']}) Styles: {t['styles']}")
 
-    # 3. the thin record: the graph ties everything, so the vector side should decide
-    print("\n=== El Juicio (thin, Dinsa), graph weight 0.5 ===")
-    for r in hybrid(B, col, EL_JUICIO_THIN, master_of, {"graph": 0.5, "vector": 0.5}):
-        print(f"{r['score']:.2f}  G {r['graph']:.2f}  V {r['vector']:.2f}  {title(r['release'])}")
-
-    # 4. the "why" for the top w = 0.5 result
-    top = hybrid(B, col, OUT_OF_THIS_WORLD, master_of, {"graph": 0.5, "vector": 0.5})[0]
-    names = [B.nodes[a]["name"] for a in top["shared"]]
-    print(f"\nwhy {title(top['release'])}: shares {', '.join(names) or 'no musicians'}")
