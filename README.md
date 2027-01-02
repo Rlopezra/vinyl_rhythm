@@ -41,7 +41,8 @@ Work through the phases from top to bottom. Phases 3 and 4 can be built sequenti
 | **5.1** Structural graph recommender | ✅ Done    | Creating a function that returns the nearest neighbors in the graph|
 | **5.2** Semanitc vector recommender | ✅ Done    | Find albums whose stored E5 vectors are closest to the anchor's in Chroma, giving "sounds alike" matches that don't depend on shared musicians|
 ---
-| **5.3** Blending scores | ⏳ Next  | Creating a new score that blends the results graph and vector results|
+| **5.3** Blending scores | ✅ Done  | Creating a new score that blends the results graph and vector results|
+| **6.1** Layout and app architecture | ⏳ Next  | Set up the Streamlit app architure with three tabs|
 ---
 ## Tech Stack
 
